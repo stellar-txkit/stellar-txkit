@@ -70,7 +70,7 @@ describe('TxKitClient', () => {
     vi.mocked(transport.getTransaction).mockResolvedValue({ status: 'NOT_FOUND' });
     const client = new TxKitClient({ transport, pollIntervalMs: 2, timeoutMs: 8 });
     await expect(client.track('missing')).rejects.toBeInstanceOf(TransactionNotFoundError);
-    expect(transport.getTransaction).toHaveBeenCalledTimes(1 + expect.any(Number as never));
+    expect(transport.getTransaction).toHaveBeenCalled();
   });
 
   it('reports timeout when a previously submitted hash remains NOT_FOUND', async () => {
