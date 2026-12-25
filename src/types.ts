@@ -1,4 +1,4 @@
-/** Transaction state returned by Soroban RPC. */
+/** Transaction state returned by Soroban RPC and recorded by TxKit. */
 export type TransactionStatus = 'pending' | 'success' | 'failed' | 'not_found';
 
 export interface TransactionRecord {
@@ -6,7 +6,6 @@ export interface TransactionRecord {
   hash: string;
   /** Current lifecycle state known to TxKit. */
   status: TransactionStatus;
-  /** XDR is deliberately not persisted by the default journal. */
   createdAt: string;
   updatedAt: string;
   ledger?: number;
@@ -15,7 +14,7 @@ export interface TransactionRecord {
 
 export interface SubmitResult {
   hash: string;
-  /** Submission acknowledgement is not transaction finality. */
+  /** RPC acknowledgement is not transaction finality. */
   submissionStatus: 'pending' | 'duplicate' | 'try_again_later';
 }
 

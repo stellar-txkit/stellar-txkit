@@ -22,7 +22,7 @@ export class StellarRpcTransport implements TransactionTransport {
     return {
       status,
       hash: response.hash,
-      ...(response.errorResult === undefined ? {} : { errorResult: response.errorResult }),
+      ...(response.errorResultXdr === undefined ? {} : { errorResult: response.errorResultXdr }),
     };
   }
 
