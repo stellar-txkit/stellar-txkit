@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a reproducible problem in Stellar TxKit
+title: "bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the unexpected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction
+      description: Minimal code and steps to reproduce. Never include secret keys or signed production transactions.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: TxKit, Node.js, and Stellar SDK versions
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
