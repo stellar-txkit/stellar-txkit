@@ -86,6 +86,25 @@ The journal creates and migrates its schema automatically, uses SQLite WAL mode 
 
 The core `stellar-txkit` entry point does not import the SQLite adapter, so applications using only the in-memory journal do not load the native SQLite module.
 
+### Recover pending transactions after restart
+
+When the application starts again, create the client with the same persistent journal and ask TxKit to re-check records that were still pending. Recovery queries each saved transaction hash; it does not store or resubmit signed XDR.
+
+```ts
+const recovery = await client.recoverPending({
+  pollIntervalMs: 2_000,
+  timeoutMs: 15_000,
+  limit: 100,
+});
+
+for (const item of recovery) {
+  console.log(item.hash, item.outcome);
+}
+```
+
+Each item reports `confirmed`, `failed`, `pending` (still unresolved at timeout), or `error` (for an RPC/query problem). Failed and unresolved entries remain available in the journal for inspection or a later recovery attempt. Pass an `AbortSignal` through the options to stop a recovery run.
+
+
 ## Events
 
 ```ts
@@ -101,7 +120,8 @@ client.on('transaction:failed', (record) => console.error('failed:', record.hash
 - Polling transaction finality
 - In-memory journal interface and optional persistent SQLite adapter
 - Typed lifecycle events
-- Tests for ambiguous submission, transient `NOT_FOUND`, final states, and SQLite persistence
+- Restart recovery for journaled pending transactions
+- Tests for ambiguous submission, transient `NOT_FOUND`, final states, SQLite persistence, and recovery
 
 Planned next: restart recovery workflows, structured diagnostics, retry/backoff policy for read-only RPC calls, and Testnet integration tests.
 
