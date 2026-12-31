@@ -104,4 +104,64 @@ describe('TxKitClient', () => {
     expect(() => new TxKitClient({ transport: makeTransport(), pollIntervalMs: 0 })).toThrow(RangeError);
     expect(() => new TxKitClient({ transport: makeTransport(), timeoutMs: Number.NaN })).toThrow(RangeError);
   });
+  it('recovers pending journal entries after restart without resubmitting', async () => {
+    const journal = new MemoryJournal();
+    for (const hash of ['recover-success', 'recover-failed']) {
+      await journal.put({
+        hash,
+        status: 'pending',
+        createdAt: '2026-12-31T10:00:00.000Z',
+        updatedAt: '2026-12-31T10:00:00.000Z',
+      });
+    }
+
+    const transport = makeTransport();
+    vi.mocked(transport.getTransaction)
+      .mockResolvedValueOnce({ status: 'SUCCESS', ledger: 51 })
+      .mockResolvedValueOnce({ status: 'FAILED' });
+    const client = new TxKitClient({ transport, journal, pollIntervalMs: 1, timeoutMs: 20 });
+
+    await expect(client.recoverPending()).resolves.toMatchObject([
+      { hash: 'recover-success', outcome: 'confirmed', record: { status: 'success', ledger: 51 } },
+      { hash: 'recover-failed', outcome: 'failed', record: { status: 'failed' } },
+    ]);
+    expect(transport.submitTransaction).not.toHaveBeenCalled();
+    expect(transport.getTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves transactions pending when recovery tracking times out', async () => {
+    const journal = new MemoryJournal();
+    await journal.put({
+      hash: 'still-pending',
+      status: 'pending',
+      createdAt: '2026-12-31T10:00:00.000Z',
+      updatedAt: '2026-12-31T10:00:00.000Z',
+    });
+    const transport = makeTransport();
+    vi.mocked(transport.getTransaction).mockResolvedValue({ status: 'NOT_FOUND' });
+    const client = new TxKitClient({ transport, journal, pollIntervalMs: 1, timeoutMs: 5 });
+
+    await expect(client.recoverPending()).resolves.toMatchObject([
+      { hash: 'still-pending', outcome: 'pending', record: { status: 'pending' } },
+    ]);
+    expect(transport.submitTransaction).not.toHaveBeenCalled();
+  });
+
+  it('supports limiting the number of pending records recovered', async () => {
+    const journal = new MemoryJournal();
+    for (const hash of ['one', 'two']) {
+      await journal.put({
+        hash,
+        status: 'pending',
+        createdAt: '2026-12-31T10:00:00.000Z',
+        updatedAt: '2026-12-31T10:00:00.000Z',
+      });
+    }
+    const transport = makeTransport();
+    const client = new TxKitClient({ transport, journal, pollIntervalMs: 1, timeoutMs: 20 });
+
+    await expect(client.recoverPending({ limit: 1 })).resolves.toHaveLength(1);
+    expect(transport.getTransaction).toHaveBeenCalledTimes(1);
+  });
+
 });
