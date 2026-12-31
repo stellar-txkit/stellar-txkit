@@ -14,7 +14,7 @@ Safety properties are intentional:
 - A transport error during submission is ambiguous. TxKit throws `SubmissionOutcomeUnknownError` and never blindly resubmits.
 - `TRY_AGAIN_LATER` is returned distinctly and is not recorded as an accepted/pending transaction.
 - `NOT_FOUND` is treated as potentially transient while tracking.
-- The default in-memory journal stores hashes and lifecycle metadata, not secret keys or signed XDR.
+- Journals store hashes and lifecycle metadata, not secret keys or signed XDR.
 
 ## Requirements
 
@@ -55,6 +55,37 @@ console.log('Final status:', final.status, 'ledger:', final.ledger);
 
 TxKit does not sign transactions or manage private keys. Sign with the official Stellar SDK or your wallet infrastructure before calling `submit`.
 
+## Persistent SQLite journal
+
+The SQLite adapter is optional and is exposed through a separate package entry point. Install the optional native dependency if your package manager did not install optional dependencies:
+
+```bash
+pnpm add better-sqlite3
+```
+
+```ts
+import { TxKitClient, StellarRpcTransport } from 'stellar-txkit';
+import { SqliteJournal } from 'stellar-txkit/sqlite';
+
+const journal = new SqliteJournal('./data/stellar-txkit.sqlite');
+const client = new TxKitClient({
+  transport: new StellarRpcTransport(rpcUrl, networkPassphrase),
+  journal,
+});
+
+try {
+  const submitted = await client.submit(signedXdr);
+  const final = await client.track(submitted.hash);
+  console.log(final);
+} finally {
+  await journal.close();
+}
+```
+
+The journal creates and migrates its schema automatically, uses SQLite WAL mode for file-backed databases, and persists transaction hashes, status, timestamps, ledger, and error metadata. Reopen the same database after a process restart to continue inspecting recorded transactions. The adapter does not persist signed XDR or private keys.
+
+The core `stellar-txkit` entry point does not import the SQLite adapter, so applications using only the in-memory journal do not load the native SQLite module.
+
 ## Events
 
 ```ts
@@ -68,15 +99,15 @@ client.on('transaction:failed', (record) => console.error('failed:', record.hash
 - Typed transport boundary and official Stellar Soroban RPC adapter
 - Submission acknowledgement handling
 - Polling transaction finality
-- In-memory journal interface
+- In-memory journal interface and optional persistent SQLite adapter
 - Typed lifecycle events
-- Tests for ambiguous submission, transient `NOT_FOUND`, and final states
+- Tests for ambiguous submission, transient `NOT_FOUND`, final states, and SQLite persistence
 
-Planned next: persistent SQLite journal, restart recovery, structured diagnostics, retry/backoff policy for read-only RPC calls, and Testnet integration tests.
+Planned next: restart recovery workflows, structured diagnostics, retry/backoff policy for read-only RPC calls, and Testnet integration tests.
 
 ## Security
 
-Never commit secrets, seed phrases, private keys, signed XDR, or production credentials. The default journal intentionally excludes signed XDR. A production persistence adapter should define retention, encryption-at-rest, and access-control policies before storing any sensitive transaction material.
+Never commit secrets, seed phrases, private keys, signed XDR, or production credentials. Journals intentionally exclude signed XDR. A production deployment should define retention, encryption-at-rest, backup, and access-control policies for its database.
 
 ## Contributing
 
