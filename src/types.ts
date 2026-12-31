@@ -18,6 +18,13 @@ export interface SubmitResult {
   submissionStatus: 'pending' | 'duplicate' | 'try_again_later';
 }
 
+export interface RecoveryResult {
+  hash: string;
+  outcome: 'confirmed' | 'failed' | 'pending' | 'error';
+  record?: TransactionRecord;
+  error?: string;
+}
+
 export interface RpcSubmission {
   status: 'PENDING' | 'DUPLICATE' | 'TRY_AGAIN_LATER' | 'ERROR';
   hash: string;
@@ -62,4 +69,9 @@ export interface TrackOptions {
   pollIntervalMs?: number;
   timeoutMs?: number;
   signal?: AbortSignal;
+}
+
+export interface RecoverOptions extends TrackOptions {
+  /** Maximum number of pending journal records to process. */
+  limit?: number;
 }
