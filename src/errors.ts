@@ -7,7 +7,7 @@ export class TxKitError extends Error {
 
 /** The RPC request failed after it may have reached the network. Do not blindly resubmit. */
 export class SubmissionOutcomeUnknownError extends TxKitError {
-  readonly hash?: string;
+  readonly hash: string | undefined;
   constructor(message: string, hash?: string, options?: ErrorOptions) {
     super(message, options);
     this.hash = hash;

@@ -22,19 +22,18 @@ export class StellarRpcTransport implements TransactionTransport {
     return {
       status,
       hash: response.hash,
-      ...(response.errorResult === undefined ? {} : { errorResult: response.errorResult }),
+      ...(response.errorResult === undefined ? {} : { errorResult: String(response.errorResult) }),
     };
   }
 
   async getTransaction(hash: string): Promise<RpcTransaction> {
     const response = await this.#server.getTransaction(hash);
-    const status = response.status;
-    if (status !== 'SUCCESS' && status !== 'FAILED' && status !== 'NOT_FOUND') {
-      throw new Error(`Unexpected Stellar RPC transaction status: ${String(status)}`);
+    if (response.status === 'NOT_FOUND') {
+      return { status: 'NOT_FOUND' };
     }
     return {
-      status,
-      ...(response.ledger === undefined ? {} : { ledger: response.ledger }),
+      status: response.status,
+      ledger: response.ledger,
       ...(response.resultXdr === undefined ? {} : { resultXdr: String(response.resultXdr) }),
       ...(response.resultMetaXdr === undefined ? {} : { resultMetaXdr: String(response.resultMetaXdr) }),
     };
