@@ -31,9 +31,6 @@ export class StellarRpcTransport implements TransactionTransport {
     if (response.status === 'NOT_FOUND') {
       return { status: 'NOT_FOUND' };
     }
-    if (response.status !== 'SUCCESS' && response.status !== 'FAILED') {
-      throw new Error(`Unexpected Stellar RPC transaction status: ${String(response.status)}`);
-    }
     return {
       status: response.status,
       ledger: response.ledger,
