@@ -7,6 +7,8 @@ import {
   TransactionTimeoutError,
 } from './errors.js';
 import type {
+  RecoverOptions,
+  RecoveryResult,
   SubmitResult,
   TrackOptions,
   TransactionJournal,
@@ -150,6 +152,62 @@ export class TxKitClient {
         options.signal,
       );
     }
+  }
+
+  /**
+   * Re-checks journaled pending transactions after an application restart.
+   * This method only queries transaction hashes; it never resubmits signed XDR.
+   */
+  async recoverPending(options: RecoverOptions = {}): Promise<RecoveryResult[]> {
+    if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 0)) {
+      throw new RangeError('limit must be a non-negative safe integer.');
+    }
+
+    const pending = await this.#journal.list({
+      status: 'pending',
+      ...(options.limit === undefined ? {} : { limit: options.limit }),
+    });
+    const results: RecoveryResult[] = [];
+
+    for (const item of pending) {
+      if (options.signal?.aborted) {
+        throw options.signal.reason ?? new Error('Recovery aborted.');
+      }
+
+      try {
+        const record = await this.track(item.hash, options);
+        results.push({ hash: item.hash, outcome: 'confirmed', record });
+      } catch (cause) {
+        if (options.signal?.aborted) {
+          throw options.signal.reason ?? cause;
+        }
+        if (cause instanceof TransactionFailedError) {
+          const record = await this.#journal.get(item.hash);
+          results.push({
+            hash: item.hash,
+            outcome: 'failed',
+            ...(record === undefined ? {} : { record }),
+            error: cause.message,
+          });
+        } else if (cause instanceof TransactionTimeoutError) {
+          const record = await this.#journal.get(item.hash);
+          results.push({
+            hash: item.hash,
+            outcome: 'pending',
+            ...(record === undefined ? {} : { record }),
+            error: cause.message,
+          });
+        } else {
+          results.push({
+            hash: item.hash,
+            outcome: 'error',
+            error: cause instanceof Error ? cause.message : String(cause),
+          });
+        }
+      }
+    }
+
+    return results;
   }
 
   async get(hash: string): Promise<TransactionRecord | undefined> {
